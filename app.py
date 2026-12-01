@@ -662,28 +662,30 @@ AUTH_TEMPLATE = """
 <body>
   <div class="card">
     <h1>MAVIE</h1>
-    {% if show_setup %}
-      <p class="sub">Primera configuración: crea tu usuario administrador y el vínculo de pareja (máximo 2 integrantes).</p>
-      {% with messages = get_flashed_messages() %}
-        {% if messages %}{% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}{% endif %}
-      {% endwith %}
+    <p class="sub">Crea tu propio espacio privado o inicia sesión si ya tienes una cuenta.</p>
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}{% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}{% endif %}
+    {% endwith %}
+
+    <details open>
+      <summary>Crear una nueva cuenta y un vínculo privado</summary>
       <form method="post" action="{{ url_for('register') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="mode" value="create">
         <label>Usuario único</label>
-        <input name="username" required placeholder="ej. soledad">
+        <input name="username" required maxlength="40" autocomplete="username" placeholder="ej. soledad">
         <label>Nombre visible</label>
-        <input name="display_name" required placeholder="Cómo quieres aparecer">
+        <input name="display_name" required maxlength="60" placeholder="Cómo quieres aparecer">
         <label>Contraseña (mínimo 8 caracteres)</label>
         <input type="password" name="password" required minlength="8" autocomplete="new-password">
         <label>Nombre del vínculo</label>
-        <input name="couple_name" required placeholder="ej. MAVIE">
-        <button type="submit" class="secondary">Crear vínculo y entrar</button>
+        <input name="couple_name" required maxlength="80" placeholder="ej. Nuestro espacio">
+        <button type="submit" class="secondary">Crear mi espacio privado</button>
       </form>
-    {% else %}
-      <p class="sub">Ingresa con tu usuario y contraseña.</p>
-      {% with messages = get_flashed_messages() %}
-        {% if messages %}{% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}{% endif %}
-      {% endwith %}
+    </details>
+
+    <details open>
+      <summary>Ya tengo una cuenta</summary>
       <form method="post" action="{{ url_for('login') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label>Usuario</label>
@@ -692,35 +694,35 @@ AUTH_TEMPLATE = """
         <input type="password" name="password" required autocomplete="current-password" placeholder="Tu contraseña">
         <button type="submit">Entrar</button>
       </form>
+    </details>
 
-      {% if quick_users %}
-        <details open style="margin-top:18px;">
-          <summary>Acceso directo sin contraseña (vínculo activo)</summary>
-          <p style="margin:8px 0;">Disponible solo para cuentas dentro de un vínculo ya creado con acceso directo activado:</p>
-          {% for qu in quick_users %}
-            <a href="{{ url_for('quick_enter', token=qu['quick_login_token']) }}"
-               style="display:block; margin-top:8px; padding:10px 12px; border-radius:11px; text-decoration:none; font-weight:700; background:#f2f9ff; color:#24577a; border:1px solid #cde6f8;">
-              Entrar directo como {{ qu['display_name'] }}
-            </a>
-          {% endfor %}
-        </details>
-      {% endif %}
-
-      <details>
-        <summary>¿Olvidaste tu contraseña?</summary>
-        <p style="margin:8px 0;">Restablécela usando el <strong>Código de vínculo</strong> o la <strong>Clave de recuperación</strong>.</p>
-        <form method="post" action="{{ url_for('forgot_password') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <label>Tu usuario</label>
-          <input name="username" required placeholder="ej. soledad">
-          <label>Código de vínculo o Clave de recuperación</label>
-          <input name="secret_code" required placeholder="Código o clave de recuperación">
-          <label>Nueva contraseña (mínimo 8 caracteres)</label>
-          <input type="password" name="new_password" required minlength="8">
-          <button type="submit" class="secondary">Restablecer contraseña</button>
-        </form>
+    {% if quick_users %}
+      <details style="margin-top:18px;">
+        <summary>Acceso directo sin contraseña (vínculo activo)</summary>
+        <p style="margin:8px 0;">Disponible solo para cuentas dentro de un vínculo ya creado con acceso directo activado:</p>
+        {% for qu in quick_users %}
+          <a href="{{ url_for('quick_enter', token=qu['quick_login_token']) }}"
+             style="display:block; margin-top:8px; padding:10px 12px; border-radius:11px; text-decoration:none; font-weight:700; background:#f2f9ff; color:#24577a; border:1px solid #cde6f8;">
+            Entrar directo como {{ qu['display_name'] }}
+          </a>
+        {% endfor %}
       </details>
     {% endif %}
+
+    <details>
+      <summary>¿Olvidaste tu contraseña?</summary>
+      <p style="margin:8px 0;">Restablécela usando el <strong>Código de vínculo</strong> o la <strong>Clave de recuperación</strong>.</p>
+      <form method="post" action="{{ url_for('forgot_password') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Tu usuario</label>
+        <input name="username" required placeholder="ej. soledad">
+        <label>Código de vínculo o Clave de recuperación</label>
+        <input name="secret_code" required placeholder="Código o clave de recuperación">
+        <label>Nueva contraseña (mínimo 8 caracteres)</label>
+        <input type="password" name="new_password" required minlength="8">
+        <button type="submit" class="secondary">Restablecer contraseña</button>
+      </form>
+    </details>
   </div>
 </body>
 </html>
@@ -1823,7 +1825,7 @@ DASHBOARD_TEMPLATE = """
 def index():
     if current_user():
         return redirect(url_for("dashboard", tab="inicio"))
-    show_setup = not has_any_users()
+    show_setup = True  # El registro público está disponible aunque ya existan otras parejas.
     conn = get_db()
     quick_users = []
     if not show_setup:
@@ -1996,10 +1998,12 @@ def register():
         user_id = cur.lastrowid
         log_activity(conn, couple_id, user_id, f"se unió al vínculo como {display_name}")
     else:
-        if has_any_users() and not current_user():
+        # Cada registro público crea un vínculo nuevo e independiente.
+        # No se reutiliza el couple_id de ninguna otra pareja.
+        if current_user():
             conn.close()
-            flash("Ya existe un vínculo registrado.")
-            return redirect(url_for("index"))
+            flash("Cierra sesión para crear un vínculo nuevo e independiente.")
+            return redirect(url_for("dashboard", tab="inicio"))
 
         new_code = uuid.uuid4().hex[:8].upper()
         recovery = f"MAVIE-{uuid.uuid4().hex[:6].upper()}"
