@@ -894,6 +894,8 @@ DASHBOARD_TEMPLATE = """
       width: 100%; max-height: 340px; border-radius: 14px; object-fit: cover;
       background: #1f2430;
     }
+    /* La vista frontal se corrige horizontalmente; la trasera queda normal. */
+    video#camVideo.front-camera { transform: scaleX(-1); }
 
     /* Calendario mensual */
     .cal-grid {
@@ -1751,6 +1753,7 @@ DASHBOARD_TEMPLATE = """
             audio: false
           });
           video.srcObject = stream;
+          video.classList.toggle("front-camera", facingMode === "user");
           await video.play();
         } catch (err) {
           console.error("Error al abrir la cámara:", err);
@@ -1778,6 +1781,11 @@ DASHBOARD_TEMPLATE = """
           canvas.width = video.videoWidth;
           canvas.height = video.videoHeight;
           const ctx = canvas.getContext("2d");
+          if (facingMode === "user") {
+            // Invierte horizontalmente la captura frontal para guardar la foto sin efecto espejo.
+            ctx.translate(canvas.width, 0);
+            ctx.scale(-1, 1);
+          }
           ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
           const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
           instantInput.value = dataUrl;
