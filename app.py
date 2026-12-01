@@ -49,11 +49,15 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = https_enabled
 
+# Persistent storage: on Railway set DATA_DIR=/data. Locally, use the project folder.
 DATA_DIR = os.environ.get("DATA_DIR", BASE_DIR).strip() or BASE_DIR
 os.makedirs(DATA_DIR, mode=0o700, exist_ok=True)
-db_env = os.environ.get("DATABASE_PATH", os.path.join(DATA_DIR, "vinculo_pareja.db")).strip()
-DB_PATH = db_env if os.path.isabs(db_env) else os.path.join(DATA_DIR, db_env)
 
+db_env = os.environ.get("DATABASE_PATH", "vinculo_pareja.db").strip()
+DB_PATH = db_env if os.path.isabs(db_env) else os.path.join(DATA_DIR, db_env)
+os.makedirs(os.path.dirname(DB_PATH) or DATA_DIR, mode=0o700, exist_ok=True)
+
+# Keep uploaded files on the same persistent volume as the SQLite database.
 UPLOAD_FOLDER = os.path.join(DATA_DIR, "uploads")
 INSTANT_FOLDER = os.path.join(DATA_DIR, "instant_uploads")
 os.makedirs(UPLOAD_FOLDER, mode=0o700, exist_ok=True)
@@ -3025,7 +3029,7 @@ def instant_file(filename: str):
     return send_from_directory(INSTANT_FOLDER, safe_base)
 
 
-# Inicializa el esquema tanto al ejecutar con Python como al importar desde Gunicorn.
+# Initialize tables both for local execution and when Gunicorn imports app:app on Railway.
 init_db()
 
 if __name__ == "__main__":
