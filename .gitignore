@@ -1,0 +1,22 @@
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+
+# Base de datos y datos privados
+*.db
+*.sqlite
+*.sqlite3
+uploads/
+instant_uploads/
+data/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Sistema/editor
+.DS_Store
+.vscode/
